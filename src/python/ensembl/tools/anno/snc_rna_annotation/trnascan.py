@@ -26,20 +26,19 @@ import argparse
 import logging
 import logging.config
 import multiprocessing
-from os import PathLike
-from pathlib import Path
 import re
 import subprocess
-from typing import List
+from os import PathLike
+from pathlib import Path
 
 from ensembl.tools.anno.utils._utils import (
     check_exe,
-    create_dir,
     check_gtf_content,
+    create_dir,
     get_seq_region_length,
+    get_sequence,
     get_slice_id,
     slice_output_to_gtf,
-    get_sequence,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,7 +65,8 @@ def run_trnascan(  # pylint:disable=too-many-arguments,too-many-positional-argum
         :param num_threads: int, number of threads.
         :type num_threads: int, default 1
         :param bedtools_path: Bedtools executable path.
-        :type bedtools_path: str, default "/hps/software/users/ensembl/ensw/C8-MAR21-sandybridge/linuxbrew/bin/bedtools"#pylint:disable=line-too-long
+        :type bedtools_path: str, default
+        "/hps/software/users/ensembl/ensw/C8-MAR21-sandybridge/linuxbrew/bin/bedtools"
 
         :return: None
         :rtype: None
@@ -122,8 +122,8 @@ def run_trnascan(  # pylint:disable=too-many-arguments,too-many-positional-argum
 
 
 def _multiprocess_trnascan(  # pylint: disable=too-many-locals, too-many-arguments, too-many-positional-arguments
-    trnascan_cmd: List[str],
-    slice_id: List[str],
+    trnascan_cmd: list[str],
+    slice_id: list[str],
     genome_file: Path,
     trnascan_filter: Path,
     trnascan_dir: Path,

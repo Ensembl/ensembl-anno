@@ -293,7 +293,7 @@ def _create_paired_paths(fastq_file_paths: list[Path]) -> list[list[Path]]:
         List[List[Path]]: List of paired transcriptomic files
     """
 
-    pairs = {}
+    pairs: dict[tuple[Path, str], dict[int, Path]] = {}
 
     for fastq_file in fastq_file_paths:
         match = re.fullmatch(
