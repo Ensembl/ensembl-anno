@@ -27,14 +27,14 @@ __all__ = ["run_stringtie"]
 import argparse
 import logging
 import logging.config
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 from ensembl.tools.anno.utils._utils import (
     check_exe,
-    create_dir,
     check_gtf_content,
+    create_dir,
 )
 
 

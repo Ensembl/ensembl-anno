@@ -33,15 +33,15 @@ __all__ = ["run_scallop"]
 import argparse
 import logging
 import logging.config
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from ensembl.tools.anno.utils._utils import (
     check_exe,
-    create_dir,
     check_gtf_content,
+    create_dir,
 )
 
 
@@ -50,7 +50,7 @@ def run_scallop(
     scallop_bin: Path = Path("scallop"),
     prlimit_bin: Path = Path("prlimit"),
     stringtie_bin: Path = Path("stringtie"),
-    memory_limit: int = 40 * 1024**3,
+    memory_limit: int = 80 * 1024**3,
 ) -> None:
     """
     Run Scallop assembler on short read data after STAR alignment.
@@ -116,9 +116,10 @@ def run_scallop(
 
                 except subprocess.CalledProcessError as ex:
                     logging.error("Error occurred while running Scallop:")
-                    logging.error("Command: %s\n", " ".join(scallop_cmd))
-                    logging.error("Return code: %s\n", str(ex.returncode))
-                    logging.error("Output and error messages: %s\n", ex.output)
+                    logging.error("Command: %s", " ".join(map(str, scallop_cmd)))
+                    logging.error("Return code: %s", ex.returncode)
+                    logging.error("Output and error messages: %s", ex.output)
+                    raise
     else:
         raise IndexError(f"The list of sorted bam files is empty, Star output dir: {star_dir}")
 
