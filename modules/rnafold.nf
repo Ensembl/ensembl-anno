@@ -1,5 +1,6 @@
 process RNAFOLD {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/viennarna:2.8.0--py313pl5321hba3304e_0'
 
     publishDir "${params.outdir}/rnafold",
         mode: 'copy'

@@ -1,5 +1,6 @@
 process MINIPROT {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/miniprot:0.18--h577a1d6_0'
 
     publishDir "${params.outdir}/miniprot",
         mode: 'copy'
@@ -14,7 +15,7 @@ process MINIPROT {
 
     script:
     """
-    /homes/ereboperezsilva/.local/bin/miniprot \
+    miniprot \
         -t ${params.n_threads} \
         -N 1 \
         --outs=1.0 \
@@ -22,7 +23,7 @@ process MINIPROT {
         ${miniprot_index} \
         ${protein_file} > ${protein_source}.miniprot.gff
 
-    /homes/ereboperezsilva/.local/bin/miniprot --version >> versions.yml
+    miniprot --version >> versions.yml
     """
 
     stub:

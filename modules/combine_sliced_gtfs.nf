@@ -1,5 +1,6 @@
 process COMBINE_SLICED_GTFS {
     label 'process_low'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/ensembl-anno-nf:latest'
 
     publishDir "${params.outdir}/gtfs",
         mode: 'copy'
@@ -14,7 +15,7 @@ process COMBINE_SLICED_GTFS {
     script:
     """
     mkdir ${tool}
-    python ${params.projectdir}/bin/src/python/ensembl/tools/anno/nextflow_utils/combine_gtf_slices.py \
+    python3.11 /nextflow_python_scripts/combine_gtf_slices.py \
     --sliced_gtfs ${sliced_gtfs} \
     --output_gtf ${tool}/${tool}_annotation.gtf \
     --tool ${tool}

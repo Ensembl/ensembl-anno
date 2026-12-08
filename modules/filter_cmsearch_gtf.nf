@@ -1,5 +1,6 @@
 process FILTER_CMSEARCH_GTF {
     label 'process_low'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/ensembl-anno-nf:latest'
 
     publishDir "${params.outdir}/gtfs/rnafold_filtered_cmsearch_gtfs/",
         mode: 'copy'
@@ -13,7 +14,7 @@ process FILTER_CMSEARCH_GTF {
     script:
 
     """
-    python ${params.projectdir}/bin/src/python/ensembl/tools/anno/nextflow_utils/filter_cmsearch_gtf.py \
+    python3.11 /nextflow_python_scripts/filter_cmsearch_gtf.py \
     --input_gtf ${input_gtf} \
     --output_gtf ${coords}.gtf \
     --rnafold_predictions ${rnafold_results} 

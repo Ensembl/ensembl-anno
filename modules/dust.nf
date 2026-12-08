@@ -1,5 +1,6 @@
 process DUST {
     label 'process_medium'
+    container 'docker://ncbi/blast:2.17.0'
 
     publishDir "${params.outdir}/dust",
         mode: 'copy'

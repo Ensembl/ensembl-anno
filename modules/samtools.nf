@@ -1,5 +1,6 @@
 process SAMTOOLS {
     label 'process_high'
+    container 'docker://quay.io/biocontainers/samtools:1.8--h91fe0ab_6'
 
     publishDir "${params.outdir}/samtools",
         mode: 'copy'

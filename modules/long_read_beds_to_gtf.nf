@@ -1,5 +1,6 @@
 process LONG_READ_BEDS_TO_GTF {
     label 'process_medium'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/ensembl-anno-nf:latest'
 
     publishDir "${params.outdir}/long_reads_gtf",
         mode: 'copy'
@@ -12,7 +13,7 @@ process LONG_READ_BEDS_TO_GTF {
 
     script:
     """
-    python ${params.projectdir}/bin/src/python/ensembl/tools/anno/nextflow_utils/beds_to_gtf.py \
+    python3.11 /nextflow_python_scripts/beds_to_gtf.py \
     --bedfile_list ${bed} \
     --gtf_path long_read_transcripts.gtf
     """

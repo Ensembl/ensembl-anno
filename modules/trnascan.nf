@@ -1,5 +1,6 @@
 process TRNASCAN {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/trnascan-se:2.0.13--pl5321hab16a5f_0'
 
     publishDir "${params.outdir}/trnascan",
         mode: 'copy'

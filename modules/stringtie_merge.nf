@@ -1,6 +1,7 @@
 process STRINGTIE_MERGE {
     label 'process_medium'
-
+    container 'docker://quay.io/biocontainers/stringtie:2.2.3--h29c0135_1'
+    
     publishDir "${params.outdir}/merged_short_read_gtfs",
         mode: 'copy'
 

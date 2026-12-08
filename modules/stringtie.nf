@@ -1,5 +1,6 @@
 process STRINGTIE {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/stringtie:2.2.3--h29c0135_1'
 
     publishDir "${params.outdir}/stringtie",
         mode: 'copy'

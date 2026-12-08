@@ -1,5 +1,6 @@
 process PAFTOOLS {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/minimap2:2.31--h118bc1c_0'
 
     publishDir "${params.outdir}/paftools",
         mode: 'copy'

@@ -1,5 +1,6 @@
 process RED {
     label 'process_high'
+    container 'docker://quay.io/biocontainers/red:2018.09.10--h9948957_3'
 
     publishDir "${params.outdir}/red",
         mode: 'copy'

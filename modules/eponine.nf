@@ -1,5 +1,6 @@
 process EPONINE {
     label 'process_medium'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/eponine:latest'
 
     publishDir "${params.outdir}/eponine",
         mode: 'copy'
@@ -14,7 +15,7 @@ process EPONINE {
 
     script:
     """
-    java -jar ${simple_features_params.eponine_bin} \
+    java -jar /eponine-scan.jar \
         -threshold ${simple_features_params.eponine_threshold} \
         -seq ${sliced_fastas} >> ${coords}.epo
     """

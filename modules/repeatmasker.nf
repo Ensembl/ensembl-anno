@@ -2,6 +2,14 @@ process REPEATMASKER {
     label 'process_high'
     label 'repeats'
 
+    // The container below does not work out of the box because it expects us to provide repeatmodeler
+    // libraries, which we don't currently produce in anno. 
+    //
+    // However, we plan to generate the repeatmodeler libraries in the future, at which point we can 
+    // un-comment the line below: 
+    //
+    // container 'docker://quay.io/biocontainers/repeatmasker:4.2.4--pl5321hdfd78af_0'
+
     publishDir "${params.outdir}/repeatmasker",
         mode: 'copy'
 
