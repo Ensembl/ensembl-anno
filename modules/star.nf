@@ -1,5 +1,6 @@
 process STAR {
     label 'process_high'
+    container 'docker://quay.io/biocontainers/star:2.7.11b--h5ca1c30_7'
 
     publishDir "${params.outdir}/star",
         mode: 'copy'

@@ -1,5 +1,6 @@
 process SCALLOP {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/scallop:0.10.5--hea69786_9'
 
     publishDir "${params.outdir}/scallop",
         mode: 'copy'

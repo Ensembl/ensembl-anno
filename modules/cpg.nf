@@ -1,5 +1,6 @@
 process CPG {
     label 'process_medium'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/cpg_lh:latest'
 
     publishDir "${params.outdir}/cpg",
         mode: 'copy'
@@ -13,7 +14,7 @@ process CPG {
 
     script:
     """
-    cpg_lh ${sliced_fastas} > ${coords}.cpg
+    /src/cpg_lh ${sliced_fastas} > ${coords}.cpg
     """
 
     stub:

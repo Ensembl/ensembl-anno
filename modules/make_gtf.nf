@@ -1,5 +1,6 @@
 process MAKE_GTF {
     label 'process_low'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/ensembl-anno-nf:latest'
 
     publishDir "${params.outdir}/gtfs",
         mode: 'copy'
@@ -25,7 +26,7 @@ process MAKE_GTF {
     """
     mkdir ${tool}
 
-    python ${params.projectdir}/bin/src/python/ensembl/tools/anno/nextflow_utils/make_gtf.py \
+    python3.11 /nextflow_python_scripts/make_gtf.py \
     --input_file ${input_file.join(' ')} \
     --output_gtf ${tool}/${tool}_${coords}.gtf \
     --region_name ${region_name} \

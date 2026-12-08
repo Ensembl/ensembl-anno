@@ -1,5 +1,6 @@
 process MINIPROT_INDEX {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/miniprot:0.18--h577a1d6_0'
 
     publishDir "${params.outdir}/miniprot_index",
         mode: 'copy'
@@ -13,12 +14,12 @@ process MINIPROT_INDEX {
 
     script:
     """
-    /homes/ereboperezsilva/.local/bin/miniprot \
+    miniprot \
         -t ${params.n_threads} \
         -d miniprot.mpi \
         ${masked_fasta}
 
-    /homes/ereboperezsilva/.local/bin/miniprot --version >> versions.yml
+    miniprot --version >> versions.yml
     """
 
     stub:

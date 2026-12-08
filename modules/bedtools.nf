@@ -1,5 +1,6 @@
 process BEDTOOLS {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/bedtools:2.31.1--h13024bc_3'
 
     publishDir "${params.outdir}/fasta_intervals",
         mode: 'copy'

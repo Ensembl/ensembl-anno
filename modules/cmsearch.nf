@@ -1,5 +1,6 @@
 process CMSEARCH {
     label 'process_high'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/infernal:latest'
 
     publishDir "${params.outdir}/cmsearch",
         mode: 'copy'
@@ -14,7 +15,7 @@ process CMSEARCH {
 
     script:
     """
-    cmsearch --rfam \
+    /infernal-1.1.5/src/cmsearch --rfam \
         --cpu ${params.n_threads} \
         --nohmmonly \
         --cut_ga \

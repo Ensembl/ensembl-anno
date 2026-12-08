@@ -1,5 +1,6 @@
 process TRIMGALORE {
     label 'process_low'
+    container 'docker://quay.io/biocontainers/trim-galore:2.6.0--hf1b6044_1'
 
     publishDir "${params.outdir}/trim_galore",
         mode: 'copy'

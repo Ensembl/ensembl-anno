@@ -1,5 +1,6 @@
 process MINIMAP2_INDEX {
     label 'process_high'
+    container 'docker://quay.io/biocontainers/minimap2:2.31--h118bc1c_0'
 
     publishDir "${params.outdir}/minimap2_index",
         mode: 'copy'

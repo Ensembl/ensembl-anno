@@ -1,5 +1,6 @@
 process CHECK_TRANSCRIPTOMIC_OUTPUT {
     label 'process_low'
+    container 'docker://dockerhub.ebi.ac.uk/ensembl_genebuild/ensembl-genes-containers/ensembl-anno-nf:latest'
 
     publishDir "${params.outdir}/check_transcriptomic_gtfs",
         mode: 'copy'
@@ -14,7 +15,7 @@ process CHECK_TRANSCRIPTOMIC_OUTPUT {
 
     script:
     """
-    python ${params.projectdir}/bin/src/python/ensembl/tools/anno/nextflow_utils/check_transcriptomic_output.py \
+    python3.11 /nextflow_python_scripts/check_transcriptomic_output.py \
         --gtfs ${gtf} \
         --min_lines ${params.min_total_transcriptomic_gtf_lines} \
         --logfile transcript_output_checks.log \

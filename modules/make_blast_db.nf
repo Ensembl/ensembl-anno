@@ -16,7 +16,7 @@ process MAKE_BLAST_DB {
     script:
     """
     mkdir fasta_db
-    makeblastdb \
+    /hps/software/users/ensembl/ensw/C8-MAR21-sandybridge/linuxbrew/Cellar/blast/2.2.30/bin/makeblastdb \
         -in ${masked_fasta} \
         -dbtype nucl \
         -parse_seqids \

@@ -1,5 +1,6 @@
 process TRF {
     label 'process_medium'
+    container 'docker://quay.io/biocontainers/trf:4.10.0rc2--h7b50bb2_0'
 
     publishDir "${params.outdir}/trf",
         mode: 'copy'
@@ -22,7 +23,7 @@ process TRF {
         ${repeats_params.pi} \
         ${repeats_params.minscore} \
         ${repeats_params.maxperiod} \
-        -d -h' || echo 'processed $? TRs'
+        -d -h' || echo 'processed \$? TRs'
 
     trf -v >> versions.yml
     """
