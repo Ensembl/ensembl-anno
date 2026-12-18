@@ -1,6 +1,7 @@
 #!/usr/bin/env nextflow
 
 include { ANNOTATION } from './workflows/annotation.nf'
+include { SETUP_AND_DOWNLOAD } from './workflows/setup_and_download.nf'
 
 nextflow.enable.dsl = 2
 
@@ -66,94 +67,101 @@ def generate_long_reads_ch(long_read_dir){
 
 workflow {
 
+    gca_ch = channel.value([
+        gca: params.gca
+    ])
+
+    SETUP_AND_DOWNLOAD( gca_ch )
+
+
     // Set up reads channels for the transcriptomics pipeline
     // First short reads:
-    short_read_ch = channel.empty()
-    if (params.short_read_dir != null){
-        short_read_ch = generate_short_reads_ch(params.short_read_dir)
+    // short_read_ch = channel.empty()
+    // if (params.short_read_dir != null){
+    //     short_read_ch = generate_short_reads_ch(params.short_read_dir)
 
-    }
+    // }
 
-    // Then long reads:
-    long_read_ch = channel.empty()
-    if (params.long_read_dir != null){
-        long_read_ch = generate_long_reads_ch(params.long_read_dir)
-    }
+    // // Then long reads:
+    // long_read_ch = channel.empty()
+    // if (params.long_read_dir != null){
+    //     long_read_ch = generate_long_reads_ch(params.long_read_dir)
+    // }
 
-    // Initialise a fasta channel (containing the unsliced fasta)
-    fasta_ch = channel.fromPath(params.fasta)
+    // // Initialise a fasta channel (containing the unsliced fasta)
+    // fasta_ch = channel.fromPath(params.fasta)
 
-    // Set up a channel containing protein fastas
-    orthodb_ch = channel.fromPath(params.orthodb).map{
-        it -> tuple('orthodb', it)
-    }
-    uniprot_ch = channel.fromPath(params.uniprot).map{
-        it -> tuple('uniprot', it)
-    }
-    protein_ch = orthodb_ch.concat(uniprot_ch)
-
-
-
-    // Now initialise param channels:
-
-    fasta_slicing_param_ch = channel.value([
-        slice_size: params.slice_size,
-        min_seq_length: params.min_seq_length
-    ])
-
-    transcriptomics_param_ch = channel.value([
-        max_intron_length: params.max_intron_length,
-        min_total_transcriptomic_gtf_lines: params.min_total_transcriptomic_gtf_lines
-    ])
-
-    simple_features_param_ch = channel.value([
-        eponine_bin: params.eponine_bin,
-        eponine_threshold: params.eponine_threshold
-    ])
-
-    repeats_param_ch = channel.value([
-        library: params.library,
-        species: params.species,
-        match_score: params.match_score,
-        mismatch_score: params.mismatch_score,
-        delta: params.delta,
-        pm: params.pm,
-        pi: params.pi,
-        minscore: params.minscore,
-        maxperiod: params.maxperiod
-    ])
+    // // Set up a channel containing protein fastas
+    // orthodb_ch = channel.fromPath(params.orthodb).map{
+    //     it -> tuple('orthodb', it)
+    // }
+    // uniprot_ch = channel.fromPath(params.uniprot).map{
+    //     it -> tuple('uniprot', it)
+    // }
+    // protein_ch = orthodb_ch.concat(uniprot_ch)
 
 
-    // rfam files
-    rfam_accession_file_ch = channel.fromPath(params.rfam_accession_file).collect()
-    rfam_cm_db_ch = channel.fromPath(params.rfam_cm_db).collect()
-    rfam_seeds_file_ch = channel.fromPath(params.rfam_seeds_file).collect()
+
+    // // Now initialise param channels:
+
+    // fasta_slicing_param_ch = channel.value([
+    //     slice_size: params.slice_size,
+    //     min_seq_length: params.min_seq_length
+    // ])
+
+    // transcriptomics_param_ch = channel.value([
+    //     max_intron_length: params.max_intron_length,
+    //     min_total_transcriptomic_gtf_lines: params.min_total_transcriptomic_gtf_lines
+    // ])
+
+    // simple_features_param_ch = channel.value([
+    //     eponine_bin: params.eponine_bin,
+    //     eponine_threshold: params.eponine_threshold
+    // ])
+
+    // repeats_param_ch = channel.value([
+    //     library: params.library,
+    //     species: params.species,
+    //     match_score: params.match_score,
+    //     mismatch_score: params.mismatch_score,
+    //     delta: params.delta,
+    //     pm: params.pm,
+    //     pi: params.pi,
+    //     minscore: params.minscore,
+    //     maxperiod: params.maxperiod
+    // ])
+
+
+    // // rfam files
+    // rfam_accession_file_ch = channel.fromPath(params.rfam_accession_file).collect()
+    // rfam_cm_db_ch = channel.fromPath(params.rfam_cm_db).collect()
+    // rfam_seeds_file_ch = channel.fromPath(params.rfam_seeds_file).collect()
     
-    // This file is required to run genblast
-    genblast_alignscore = channel.fromPath(params.genblast_alignscore).collect()
+    // // This file is required to run genblast
+    // genblast_alignscore = channel.fromPath(params.genblast_alignscore).collect()
 
 
-    protein_param_ch = channel.value([
-        max_intron_length: params.max_intron_length
-    ])
+    // protein_param_ch = channel.value([
+    //     max_intron_length: params.max_intron_length
+    // ])
 
-    short_read_ch.view()
-    long_read_ch.view()
+    // short_read_ch.view()
+    // long_read_ch.view()
 
-    // Run annotation
-    ANNOTATION( fasta_ch,
-                short_read_ch,
-                long_read_ch,
-                protein_ch,
+    // // Run annotation
+    // ANNOTATION( fasta_ch,
+    //             short_read_ch,
+    //             long_read_ch,
+    //             protein_ch,
 
-                fasta_slicing_param_ch,
-                transcriptomics_param_ch,
-                simple_features_param_ch,
-                repeats_param_ch,
-                protein_param_ch,
+    //             fasta_slicing_param_ch,
+    //             transcriptomics_param_ch,
+    //             simple_features_param_ch,
+    //             repeats_param_ch,
+    //             protein_param_ch,
 
-                rfam_accession_file_ch,
-                rfam_cm_db_ch,
-                rfam_seeds_file_ch,
-                genblast_alignscore)
+    //             rfam_accession_file_ch,
+    //             rfam_cm_db_ch,
+    //             rfam_seeds_file_ch,
+    //             genblast_alignscore)
 }
