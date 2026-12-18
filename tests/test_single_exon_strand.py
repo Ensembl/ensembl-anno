@@ -22,7 +22,6 @@ the bundled lightweight Bio::EnsEMBL test shims.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import subprocess
 import tempfile
@@ -308,7 +307,9 @@ sub start     { min(map { $_->start } @{$_[0]->{transcripts}}) }
 sub end       { max(map { $_->end   } @{$_[0]->{transcripts}}) }
 1;
 """,
-    "Bio/EnsEMBL/Analysis/Tools/GeneBuildUtils/GeneUtils.pm": "package Bio::EnsEMBL::Analysis::Tools::GeneBuildUtils::GeneUtils; 1;\n",
+    "Bio/EnsEMBL/Analysis/Tools/GeneBuildUtils/GeneUtils.pm": (
+        "package Bio::EnsEMBL::Analysis::Tools::GeneBuildUtils::GeneUtils; 1;\n"
+    ),
     "Bio/EnsEMBL/Analysis/Tools/GeneBuildUtils/ExonUtils.pm": r"""
 package Bio::EnsEMBL::Analysis::Tools::GeneBuildUtils::ExonUtils;
 use strict; use warnings;
@@ -439,6 +440,7 @@ sub output { $_[0]->{genes} }
 
 
 def revcomp(seq: str) -> str:
+    """Return the reverse complement of a DNA sequence."""
     return seq.translate(str.maketrans("ACGTacgt", "TGCAtgca"))[::-1]
 
 
@@ -501,6 +503,7 @@ def build_synthetic_dataset(work_dir: Path, unstranded: bool) -> Tuple[Path, Pat
 
 
 def write_perl_mocks(mock_dir: Path) -> None:
+    """Write lightweight Bio::EnsEMBL Perl mock modules into mock_dir."""
     for rel, code in PERL_MOCK_MODULES.items():
         target = mock_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -516,16 +519,15 @@ def longest_sense_orf_aa(cdna: str) -> int:
     for frame in range(3):
         i = frame
         while i + 3 <= len(seq):
-            if seq[i : i + 3] == "ATG":
-                j = i + 3
-                while j + 3 <= len(seq):
-                    if seq[j : j + 3] in stops:
-                        aa = (j - i) // 3
-                        if aa > best_aa:
-                            best_aa = aa
-                        i = j
-                        break
-                    j += 3
+            if seq[i : i + 3] != "ATG":
+                i += 3
+                continue
+            j = i + 3
+            while j + 3 <= len(seq) and seq[j : j + 3] not in stops:
+                j += 3
+            if j + 3 <= len(seq):
+                best_aa = max(best_aa, (j - i) // 3)
+                i = j
             i += 3
     return best_aa
 
@@ -536,8 +538,10 @@ def run_selector(
     input_gtf: Path,
     output_gtf: Path,
     region_details: str,
-    perl_inc: Path | None,
+    *,
+    perl_inc: Path | None = None,
 ) -> Dict[str, List[int]]:
+    """Run select_best_transcripts.pl and return peptide lengths grouped by output strand."""
     cmd = ["perl"]
     if perl_inc is not None:
         cmd.extend(["-I", str(perl_inc)])
@@ -602,6 +606,7 @@ def run_selector(
 
 
 def evaluate_script(script_path: Path, use_system_ensembl: bool = False) -> Dict[str, Dict[str, List[int]]]:
+    """Run both single-exon scenarios against script_path and return per-strand ORF lengths."""
     results: Dict[str, Dict[str, List[int]]] = {}
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -615,11 +620,12 @@ def evaluate_script(script_path: Path, use_system_ensembl: bool = False) -> Dict
             sub.mkdir()
             fasta, in_gtf, region = build_synthetic_dataset(sub, unstranded=unstranded)
             out_gtf = sub / "output.gtf"
-            results[label] = run_selector(script_path, fasta, in_gtf, out_gtf, region, perl_inc)
+            results[label] = run_selector(script_path, fasta, in_gtf, out_gtf, region, perl_inc=perl_inc)
     return results
 
 
 def test_unstranded_single_exon_recovers_both_strands() -> None:
+    """Unstranded ('.') single-exon coding transcripts recover both '+' and '-' ORFs."""
     res = evaluate_script(SCRIPT_PATH)["unstranded_dot"]
     valid_plus = [p for p in res["+"] if p >= 100]
     valid_minus = [p for p in res["-"] if p >= 100]
@@ -629,6 +635,7 @@ def test_unstranded_single_exon_recovers_both_strands() -> None:
 
 
 def test_explicit_minus_strand_single_exon_preserves_cds_during_utr_trimming() -> None:
+    """Explicit '-' single-exon coding transcripts retain full CDS after UTR trimming."""
     res = evaluate_script(SCRIPT_PATH)["explicit_strand_utr"]
     valid_plus = [p for p in res["+"] if p >= 100]
     valid_minus = [p for p in res["-"] if p >= 100]
@@ -638,6 +645,7 @@ def test_explicit_minus_strand_single_exon_preserves_cds_during_utr_trimming() -
 
 
 def main() -> None:
+    """CLI entry point for side-by-side baseline vs fixed demonstration."""
     parser = argparse.ArgumentParser(description="Demonstrate single-exon minus-strand fix.")
     parser.add_argument(
         "--use-system-ensembl",
