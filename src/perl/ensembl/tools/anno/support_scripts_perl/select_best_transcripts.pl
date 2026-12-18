@@ -141,13 +141,15 @@ while (<IN>) {
   my $start = $columns[3];
   my $end = $columns[4];
   my $strand = $strand_conversion{$columns[6]};
+  my $is_unstranded = 0;
 
   unless($strand) {
     $strand = 1;
+    $is_unstranded = 1;
   }
 
 
-  if($specify_strand && $specify_strand != $strand) {
+  if($specify_strand && !$is_unstranded && $specify_strand != $strand) {
     next;
   }
 
@@ -168,6 +170,7 @@ while (<IN>) {
                                       -SLICE     => $slice,
                                       -PHASE     => -1,
                                       -END_PHASE => -1);
+  $exon->{'_unstranded'} = $is_unstranded;
 
   # This is weak if the transcript id is not unique
   if($new_record) {
@@ -182,7 +185,8 @@ while (<IN>) {
     $transcript->stable_id($current_transcript_id);
     $transcript->biotype($biotype);
     $transcript->slice($slice);
-    compute_translation($transcript);
+    $transcript->{'_unstranded'} = $$exons[0]->{'_unstranded'} ? 1 : 0;
+    compute_translation($transcript) unless $transcript->{'_unstranded'};
     push(@$transcripts,$transcript);
     $exons = [];
     push(@$exons,$exon);
@@ -205,6 +209,7 @@ if(scalar(@$exons)) {
   $transcript->stable_id($current_transcript_id);
   $transcript->biotype($biotype);
   $transcript->slice($slice);
+  $transcript->{'_unstranded'} = $$exons[0]->{'_unstranded'} ? 1 : 0;
 #  compute_translation($transcript);
   push(@$transcripts,$transcript);
 }
@@ -247,6 +252,7 @@ foreach my $slice_name (keys(%{$transcripts_by_slice})) {
 
 
   say "Computing translations";
+  my $translated_transcripts = [];
   foreach my $transcript (@$joined_transcripts) {
     if($all_cds_exons) {
       my $exons = $transcript->get_all_Exons();
@@ -259,10 +265,17 @@ foreach my $slice_name (keys(%{$transcripts_by_slice})) {
       $translation->end($end_exon->length());
       $transcript->translation($translation);
       calculate_exon_phases($transcript,0);
+    } elsif($transcript->{'_unstranded'}) {
+      $transcript = resolve_unstranded_transcript($transcript);
     } else {
       compute_translation($transcript);
     }
+    if($specify_strand && $transcript->strand() != $specify_strand) {
+      next;
+    }
+    push(@$translated_transcripts, $transcript);
   }
+  $joined_transcripts = $translated_transcripts;
 
 
   my $cleaned_transcripts;
@@ -1385,11 +1398,12 @@ sub remove_three_prime_exons {
   my $coding_offset = 0;
   # First figure out if there's a coding offset to take into account
   if($last_exon->is_coding($transcript)) {
-    my $cds_end_coord = $last_exon->coding_region_end($transcript);
     if($last_exon->strand() == 1) {
-      $coding_offset = $cds_end_coord - $last_exon->seq_region_start();
+      my $cds_end_coord = $last_exon->coding_region_end($transcript);
+      $coding_offset = $cds_end_coord - $last_exon->seq_region_start() + 1;
     } else {
-      $coding_offset = $last_exon->seq_region_end() - $cds_end_coord;
+      my $cds_end_coord = $last_exon->coding_region_start($transcript);
+      $coding_offset = $last_exon->seq_region_end() - $cds_end_coord + 1;
     }
   }
 
@@ -1475,11 +1489,12 @@ sub remove_five_prime_exons {
     my $exon = ${$kept_exons}[$i];
     my $coding_offset = 0;
     if($exon->is_coding($transcript)) {
-      my $cds_start_coord = $exon->coding_region_start($transcript);
       if($exon->strand() == 1) {
-        $coding_offset = $exon->seq_region_end - $cds_start_coord;
+        my $cds_start_coord = $exon->coding_region_start($transcript);
+        $coding_offset = $exon->seq_region_end - $cds_start_coord + 1;
       } else {
-        $coding_offset = $cds_start_coord - $exon->seq_region_start;
+        my $cds_start_coord = $exon->coding_region_end($transcript);
+        $coding_offset = $cds_start_coord - $exon->seq_region_start + 1;
       }
     }
 
@@ -1534,6 +1549,51 @@ sub remove_five_prime_exons {
   copy_transcript_attribs($transcript,$new_transcript);
 
   return($new_transcript);
+}
+
+
+sub resolve_unstranded_transcript {
+  my ($transcript) = @_;
+
+  compute_translation($transcript);
+  my ($fwd_len, $fwd_complete) = score_translation($transcript);
+
+  my $rev_exons = [];
+  foreach my $exon (@{$transcript->get_all_Exons()}) {
+    my $rev_exon = Bio::EnsEMBL::Exon->new(
+                                           -START     => $exon->start(),
+                                           -END       => $exon->end(),
+                                           -STRAND    => -1,
+                                           -SLICE     => $exon->slice(),
+                                           -PHASE     => -1,
+                                           -END_PHASE => -1);
+    push(@$rev_exons, $rev_exon);
+  }
+  $rev_exons = [sort { $b->start <=> $a->start } @$rev_exons];
+
+  my $rev_transcript = Bio::EnsEMBL::Transcript->new(-EXONS => $rev_exons);
+  $rev_transcript->stable_id($transcript->stable_id());
+  $rev_transcript->biotype($transcript->biotype());
+  $rev_transcript->slice($transcript->slice());
+  $rev_transcript->analysis($transcript->analysis()) if $transcript->analysis();
+  compute_translation($rev_transcript);
+  my ($rev_len, $rev_complete) = score_translation($rev_transcript);
+
+  if ($rev_len > $fwd_len || ($rev_len == $fwd_len && $rev_complete > $fwd_complete)) {
+    return $rev_transcript;
+  }
+  return $transcript;
+}
+
+
+sub score_translation {
+  my ($transcript) = @_;
+  return (0, 0) unless $transcript->translation();
+  my $cds_seq = $transcript->translateable_seq();
+  return (0, 0) unless $cds_seq;
+  my $len = length($cds_seq);
+  my $complete = ($cds_seq =~ /^ATG/i && $cds_seq =~ /(?:TAA|TAG|TGA)$/i) ? 1 : 0;
+  return ($len, $complete);
 }
 
 
