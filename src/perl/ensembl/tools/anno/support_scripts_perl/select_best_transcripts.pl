@@ -1425,7 +1425,6 @@ sub remove_three_prime_exons {
   $new_transcript->slice($transcript->slice());
   $new_transcript->analysis($transcript->analysis());
   copy_transcript_attribs($transcript,$new_transcript);
-  compute_translation($new_transcript);
 
   return($new_transcript);
 }
@@ -1548,7 +1547,6 @@ sub remove_five_prime_exons {
   $new_transcript->slice($transcript->slice());
   $new_transcript->analysis($transcript->analysis());
   copy_transcript_attribs($transcript,$new_transcript);
-  compute_translation($new_transcript);
 
   return($new_transcript);
 }
