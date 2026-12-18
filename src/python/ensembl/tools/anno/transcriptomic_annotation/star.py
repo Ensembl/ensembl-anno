@@ -21,25 +21,24 @@ References
 ----------
 :cite:`star`
 """
-__all__ = ["run_star", "subsample_transcriptomic_data", "run_trimming"]
+__all__ = ["run_star", "run_trimming", "subsample_transcriptomic_data"]
 
 import argparse
+import gzip
 import logging
 import logging.config
-import gzip
 import math
 import multiprocessing
-from pathlib import Path
 import random
 import re
 import shutil
 import subprocess
-from typing import Dict, List
+from pathlib import Path
 
 from ensembl.tools.anno.utils._utils import (
     check_exe,
-    create_dir,
     check_gtf_content,
+    create_dir,
     get_seq_region_length,
 )
 
@@ -131,7 +130,7 @@ def run_star(  # pylint:disable=too-many-branches, too-many-arguments, too-many-
                 return
 
     star_index_file = star_dir / "SAindex"
-    fastq_file_list: List[Path] = []
+    fastq_file_list: list[Path] = []
     file_types = ("*.fastq", "*.fq", "*.fastq.gz", "*.fq.gz")
     fastq_file_list = [
         path for file_type in file_types for path in Path(short_read_fastq_dir).rglob(file_type)
@@ -146,7 +145,7 @@ def run_star(  # pylint:disable=too-many-branches, too-many-arguments, too-many-
     paired_fastq_file_list = _create_paired_paths(fastq_file_list)
     # Subsamples in parallel if there's a value set
     if max_reads_per_sample:
-        paired_fastq_file_list_sub: List[List[Path]] = []
+        paired_fastq_file_list_sub: list[list[Path]] = []
         for paired_fastq_files in paired_fastq_file_list:
             paired_fastq_files_sub = subsample_transcriptomic_data(
                 paired_fastq_files,
@@ -225,7 +224,8 @@ def run_star(  # pylint:disable=too-many-branches, too-many-arguments, too-many-
             )
             continue
 
-        read_files_in = ",".join(str(fastq_file) for fastq_file in paired_files)
+        # paired_files must be ordered [R1, R2]
+        read_files_in = [str(fastq_file) for fastq_file in paired_files]
 
         logging.info("Processing %s", list(paired_files))
         star_command = [
@@ -243,7 +243,7 @@ def run_star(  # pylint:disable=too-many-branches, too-many-arguments, too-many-
             "--genomeDir",
             str(star_dir),
             "--readFilesIn",
-            read_files_in,
+            *read_files_in,
             "--outFileNamePrefix",
             f"{star_dir}/",
             "--outTmpDir",
@@ -282,54 +282,73 @@ def run_star(  # pylint:disable=too-many-branches, too-many-arguments, too-many-
     logging.info("Completed running STAR")
 
 
-def _create_paired_paths(fastq_file_paths: List[Path]) -> List[List[Path]]:
+def _create_paired_paths(fastq_file_paths: list[Path]) -> list[list[Path]]:
     """
-    Create list of paired transcriptomic fastq files
+    Group paired FASTQs in deterministic R1, R2 order.
 
     Args:
-        fastq_file_paths (List): List of transcriptomic file paths.
+        fastq_file_paths (List): List of transcriptomic file paths in order R1, R2.
 
     Returns:
         List[List[Path]]: List of paired transcriptomic files
     """
-    path_dict: Dict[str, List[Path]] = {}
-    final_list: List[List[Path]] = []
+
+    pairs: dict[tuple[Path, str], dict[int, Path]] = {}
+
     for fastq_file in fastq_file_paths:
-        paired_name = re.search(r"(.+)_\d+\.(fastq|fq)", str(fastq_file))
-        if not paired_name:
-            logging.exception(
-                "Could not find _1 or _2 at the end of the prefix \
-                for file. Assuming file is not paired: %s",
-                str(fastq_file),
+        match = re.fullmatch(
+            r"(?P<sample>.+)_(?P<mate>[12])\.(?:fastq|fq)(?:\.gz)?",
+            fastq_file.name,
+        )
+
+        if not match:
+            raise ValueError(
+                f"Unexpected FASTQ filename: {fastq_file}. "
+                "Expected _1.fastq or _2.fastq "
+                "(also supports .fq and .gz)."
             )
-            final_list.append([fastq_file])
-            continue
-        run_accession = paired_name.group(1)
-        if run_accession in path_dict:
-            path_dict[run_accession].append(fastq_file)
-        else:
-            path_dict[run_accession] = [fastq_file]
-    for pair in path_dict:  # pylint:disable=consider-using-dict-items
-        final_list.append(path_dict[pair])
-    return final_list
+
+        # Include parent directory to avoid combining
+        # identically named samples from different directories.
+        key = (fastq_file.parent, match.group("sample"))
+        mate = int(match.group("mate"))
+
+        pair = pairs.setdefault(key, {})
+
+        if mate in pair:
+            raise ValueError(f"Duplicate R{mate} FASTQ for {key}: " f"{pair[mate]} and {fastq_file}")
+
+        pair[mate] = fastq_file
+
+    result = []
+
+    for key in sorted(pairs, key=lambda k: (str(k[0]), k[1])):
+        pair = pairs[key]
+
+        if set(pair) != {1, 2}:
+            raise ValueError(f"Incomplete paired-end FASTQs for {key}: " f"found mates {sorted(pair)}")
+
+        result.append([pair[1], pair[2]])
+
+    return result
 
 
 # pylint:disable=pointless-string-statement
 """
-For an advanced and optimised subsampling we could use 
-https://github.com/lh3/seqtk 
+For an advanced and optimised subsampling we could use
+https://github.com/lh3/seqtk
 """
 
 
 def subsample_transcriptomic_data(  # pylint:disable=too-many-positional-arguments
-    fastq_file_list: List[Path],
+    fastq_file_list: list[Path],
     subsample_read_limit: int = 100000000,
     subsample_percentage: float = 0.25,
     sampling_via_read_limit: bool = False,
     sampling_via_percentage: bool = False,
     sampling_via_read_limit_percentage: bool = True,
     num_threads: int = 2,
-) -> List[Path]:
+) -> list[Path]:
     """
     Subsample list of paired files.
     Args:
@@ -347,7 +366,7 @@ def subsample_transcriptomic_data(  # pylint:disable=too-many-positional-argumen
     Returns:
         List[Path]: List of subsampled paired transcriptomic files
     """
-    subsampled_fastq_files: List[Path] = []
+    subsampled_fastq_files: list[Path] = []
     # for fastq_files in fastq_file_list:
     # fastq_file_1, fastq_file_2 = fastq_files
     # fastq_file_pair = ""
@@ -401,7 +420,7 @@ def subsample_transcriptomic_data(  # pylint:disable=too-many-positional-argumen
 
 
 def _subsample_paired_fastq_files(  # pylint:disable=too-many-branches, too-many-positional-arguments
-    fastq_files: List[Path],
+    fastq_files: list[Path],
     subsample_read_limit: int = 100000000,
     subsample_percentage: float = 0.25,
     sampling_via_read_limit: bool = False,
@@ -469,7 +488,7 @@ def _subsample_paired_fastq_files(  # pylint:disable=too-many-branches, too-many
         )
         return
 
-    rand_list = random.sample(range(0, range_limit - 1), sampling_size)
+    rand_list = random.sample(range(range_limit - 1), sampling_size)
     random_indices = [idx * 4 for idx in rand_list]
     logging.info("Processing paired files in parallel")
     if num_threads >= 2:
@@ -581,7 +600,7 @@ def run_trimming(
     check_exe(trim_galore_bin)
     trim_dir = create_dir(output_dir, "trim_galore_output")
 
-    fastq_file_list: List[Path] = []
+    fastq_file_list: list[Path] = []
     file_types = ("*.fastq", "*.fq", "*.fastq.gz", "*.fq.gz")
     fastq_file_list = [
         path for file_type in file_types for path in Path(short_read_fastq_dir).rglob(file_type)
@@ -627,7 +646,7 @@ def run_trimming(
         logging.info("Updated file path: %s", str(updated_file_path))
         trimmed_fastq_path.rename(updated_file_path)
 
-    files_to_delete_list: List[Path] = []
+    files_to_delete_list: list[Path] = []
     for file_type in file_types:
         files_to_delete_list.extend(short_read_fastq_dir.glob(file_type))
 
@@ -635,7 +654,7 @@ def run_trimming(
         file_to_delete.unlink()
 
 
-def multiprocess_trim_galore(trim_galore_cmd: List, fastq_paired_files: List[Path]) -> None:
+def multiprocess_trim_galore(trim_galore_cmd: list, fastq_paired_files: list[Path]) -> None:
     """
     Trim short paired or single short read fastq file.
     Args:

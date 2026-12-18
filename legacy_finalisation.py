@@ -8,9 +8,11 @@ import os
 import re
 import shutil
 import subprocess
+import warnings
 from multiprocessing.pool import AsyncResult
 from pathlib import Path
 from typing import Any, cast
+import warnings
 
 from src.python.ensembl.tools.anno.utils._utils import (
     check_file,
@@ -1052,7 +1054,8 @@ def multiprocess_diamond(
         raise FileNotFoundError(f"Diamond produced no output file: " f"{diamond_output_file}")
 
     if diamond_output_file.stat().st_size == 0:
-        raise RuntimeError(f"Diamond output file is empty: " f"{diamond_output_file}")
+        warnings.warn(f"Diamond output file is empty: " f"{diamond_output_file}")
+        logging.info(f"Diamond output file is empty: " f"{diamond_output_file}")
 
     logging.info(
         "Diamond completed successfully: %s",
@@ -1089,9 +1092,12 @@ def update_gtf_genes(
     for gene_id in parsed_gtf_genes:
         transcript_ids = parsed_gtf_genes[gene_id].keys()
         for transcript_id in transcript_ids:
-            # if transcript_id not in combined_results:
-            # ANNA skip/delete this transcript TEMPORARY FIX FOR 3BP CDS
-            #    continue
+            if transcript_id not in combined_results:
+                logging.warning(
+                    "No combined validation results for %s; skipping transcript",
+                    transcript_id,
+                )
+                continue
             transcript_line = parsed_gtf_genes[gene_id][transcript_id]["transcript"]
             single_cds_exon_transcript = 0
             translation_match = re.search(r'; translation_coords "([^"]+)";', transcript_line)
